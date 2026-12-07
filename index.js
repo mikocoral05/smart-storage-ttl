@@ -309,7 +309,7 @@ export class SmartStorage {
         `smart-storage-ttl: Failed to decrypt secure key "${key}". Incorrect password or corrupted data.`,
         error,
       );
-      this.remove(key); // Auto-cleanup unreadable data
+      // Authentication failure is not evidence of corruption: preserve ciphertext.
       return fallback;
     }
   }
@@ -371,7 +371,9 @@ export class SmartStorage {
   }
 
   async popSecure(key, password, fallback = null) {
-    const value = await this.getSecure(key, password, fallback);
+    const missing = Symbol('secure-read-failed');
+    const value = await this.getSecure(key, password, missing);
+    if (value === missing) return fallback;
     this.remove(key);
     return value;
   }
@@ -755,7 +757,7 @@ export class SmartStorage {
 
         // Verify origin for cross-domain security
         const isTrusted = this._syncTargets.some(
-          (t) => t.origin === '*' || t.origin === event.origin,
+          (t) => t.win === event.source && (t.origin === '*' || t.origin === event.origin),
         );
         if (!isTrusted) return;
 
